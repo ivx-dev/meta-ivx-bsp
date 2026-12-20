@@ -1,0 +1,8 @@
+{
+  "distro": "agl", "machine": "radxa-dragon-q6a", "image": "agl-ivi-demo-qt",
+  "kernel": "linux-qcom", "dtb": "qcom/qcs6490-radxa-dragon-q6a.dtb",
+  "status": "blocked", "panel": [1280, 400],
+  "blockers": ["Qualify a single qcom collection and firmware mixin under AGL",
+    "Verify SPI NOR UEFI, firmware access and redistribution",
+    "Check kernel, DTB, GPU and audio providers before image construction"]
+}

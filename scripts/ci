@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import json
+
+root = Path(__file__).resolve().parents[1]
+for name, machine, status in (('pi4', 'raspberrypi4-64', 'reference'),
+                              ('q6a', 'radxa-dragon-q6a', 'blocked')):
+    profile = json.loads((root / f'targets/{name}.json').read_text())
+    if (profile['distro'] != 'agl' or profile['machine'] != machine
+            or profile['status'] != status or profile['panel'] != [1280, 400]
+            or (status == 'blocked' and not profile['blockers'])):
+        raise SystemExit(f'Unexpected target profile {name}')
+    print(machine, status)

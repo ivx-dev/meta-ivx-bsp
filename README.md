@@ -1,2 +1,20 @@
 # meta-ivx-bsp
 Hardware-specific configurations and BSP integration
+
+## M0 target profiles
+
+Run `scripts/ci host` to validate the two candidate profiles. The layer
+reserves a BSP collection without replacing an upstream machine definition.
+
+- [Pi 4](targets/pi4.json) uses the upstream setup name and its actual
+  64-bit machine. Measure HDMI rotation, touch mapping, graphics, USB load
+  and audio. The metadata profile alone supplies no boot evidence.
+- [Dragon Q6A](targets/q6a.json) is a source investigation. Both the Radxa
+  and Qualcomm layers declare the collection `qcom`. Keep them isolated.
+  Test the Radxa machine with its `lts-linux-firmware-mixin` dependency
+  before selecting any provider. Avoid importing the vendor distro.
+
+The [board investigation](https://github.com/ivx-dev/ivx-docs/blob/1a5bb29e74c4acdc362b3057d0e99ca6edbacbb1/research/agl/boards.md)
+records the source pins. Before promotion collect layer and provider lists,
+a successful metadata parse, kernel configuration, approved firmware list,
+build record and a separate cold-boot report for each board.

@@ -1,0 +1,5 @@
+{
+  "distro": "agl", "setup": "raspberrypi4", "machine": "raspberrypi4-64",
+  "image": "agl-ivi-demo-qt", "features": ["agl-demo"],
+  "status": "reference", "panel": [1280, 400]
+}
