@@ -18,3 +18,9 @@ The [board investigation](https://github.com/ivx-dev/ivx-docs/blob/1a5bb29e74c4a
 records the source pins. Before promotion collect layer and provider lists,
 a successful metadata parse, kernel configuration, approved firmware list,
 build record and a separate cold-boot report for each board.
+
+## Pi 4 kernel and libpisp
+
+`dynamic-layers/raspberrypi` turns on TIPC (IVX-PLT-002) in the Raspberry Pi
+kernel and gives libpisp a target Boost, without which its build picks up the
+build host's. Neither has been through a completed Pi 4 build yet.
