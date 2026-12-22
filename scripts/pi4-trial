@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Puts an image beside the system on a Raspberry Pi 4's card and boots it once, on trial.
+#
+#   pi4-trial install IMAGE.wic.zst SSH_TARGET   partition 3 and /boot/ivx; the old system stays as it is
+#   pi4-trial try     SSH_TARGET                 restart into it, once
+#   pi4-trial status  SSH_TARGET                 which system runs
+#   pi4-trial back    SSH_TARGET                 restart into the old system
+#   pi4-trial remove  SSH_TARGET                 take partition 3 and /boot/ivx away again (old system running)
+#
+# "try" uses the boot loader's one-shot tryboot: it reads tryboot.txt instead of config.txt for
+# ONE start. Any other restart, or the power switch when the new system hangs, gives the old one.
+# "install" writes to the free part of the card behind partition 2, to /boot/ivx and to
+# /boot/tryboot.txt, and to nothing else. Keep a copy of the card all the same.
+set -euo pipefail
+usage() { sed -n '2,14s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+SIZE=${TRIAL_SIZE:-12G}         # of partition 3
+DISK=${TRIAL_DISK:-/dev/mmcblk0} BOOT=${TRIAL_BOOT:-/boot}
+SSH=(ssh -o BatchMode=yes ${TRIAL_SSH_OPTIONS:-})
+board() { "${SSH[@]}" "$target" "$@"; }
+
+install() {
+  image=$1 target=$2 tmp=$(mktemp -d -p "${TMPDIR:-/var/tmp}")
+  trap 'rm -rf "$tmp"' EXIT
+  board "set -e; for t in e2fsck resize2fs e2label zstd tar sha256sum; do command -v \$t >/dev/null || { echo "no \$t on the board" >&2; exit 1; }; done
+         fdisk --version 2>/dev/null | grep -q util-linux || { echo 'fdisk on the board is not util-linux' >&2; exit 1; }
+         test -b ${DISK}p2; test ! -e $BOOT/ivx; test ! -e $BOOT/tryboot.txt
+         if test -e ${DISK}p3; then echo 'there is a partition 3 already: run remove first' >&2; exit 1; fi
+         test \$(df -Pk $BOOT | awk 'END{print \$4}') -gt 50000 || { echo '$BOOT is too full' >&2; exit 1; }"
+  zstd -qdc "$image" >"$tmp/wic"
+  read -r s1 n1 s2 n2 < <(fdisk -l -o Start,Sectors "$tmp/wic" | grep -E '^ *[0-9]+ +[0-9]+ *$' | xargs)
+  dd if="$tmp/wic" of="$tmp/boot" bs=512 skip="$s1" count="$n1" status=none
+  mkdir "$tmp/ivx"
+  mcopy -s -n -Q -i "$tmp/boot" ::/Image ::/bcm2711-rpi-4-b.dtb ::/overlays ::/cmdline.txt ::/config.txt "$tmp/ivx/"
+  grep -q 'root=/dev/mmcblk0p2' "$tmp/ivx/cmdline.txt" || { echo "unexpected cmdline.txt" >&2; exit 1; }
+  sed -i 's#root=/dev/mmcblk0p2#root=/dev/mmcblk0p3#' "$tmp/ivx/cmdline.txt"
+  # The kernel directly, not through U-Boot, whose boot.scr knows only the old system's files.
+  { grep -vE '^(kernel|os_prefix|arm_64bit)=' "$tmp/ivx/config.txt"
+    printf '\n[all]\nos_prefix=ivx/\nkernel=Image\narm_64bit=1\n'; } >"$tmp/tryboot.txt"
+  rm "$tmp/ivx/config.txt"
+
+  echo "partition 3, $SIZE"
+  board "set -e; end=\$((\$(cat /sys/class/block/$(basename "$DISK")p2/start) + \$(cat /sys/class/block/$(basename "$DISK")p2/size)))
+         start=\$(((end + 2047) / 2048 * 2048))
+         printf 'n\np\n3\n%s\n+%s\nw\n' \$start $SIZE | fdisk -w never $DISK >/dev/null 2>&1 || true
+         sync; partprobe $DISK 2>/dev/null || true; sleep 1; test -b ${DISK}p3
+         test \$(cat /sys/class/block/$(basename "$DISK")p3/start) = \$start"
+  echo "root file system"
+  want=$(dd if="$tmp/wic" bs=1M iflag=skip_bytes,count_bytes skip=$((s2 * 512)) count=$((n2 * 512)) status=none | sha256sum | cut -d' ' -f1)
+  dd if="$tmp/wic" bs=1M iflag=skip_bytes,count_bytes skip=$((s2 * 512)) count=$((n2 * 512)) status=none | zstd -q -3 |
+    board "zstd -qdc | dd of=${DISK}p3 bs=4M conv=fsync status=none"
+  got=$(board "dd if=${DISK}p3 bs=1M iflag=count_bytes count=$((n2 * 512)) status=none | sha256sum" | cut -d' ' -f1)
+  [ "$want" = "$got" ] || { echo "partition 3 does not read back as written" >&2; exit 1; }
+  board "set -e; e2fsck -fp ${DISK}p3 >/dev/null || test \$? -le 1; resize2fs ${DISK}p3 >/dev/null 2>&1; e2label ${DISK}p3 ivx-trial"
+  echo "boot files"
+  tar -C "$tmp" -cf - ivx tryboot.txt | board "tar -C $BOOT --no-same-owner -xf - && sync"
+  (cd "$tmp" && find ivx tryboot.txt -type f -print0 | xargs -0 sha256sum) | board "cd $BOOT && sha256sum -c --quiet -"
+  echo "installed; the old system still runs and still starts by default"
+}
+
+case ${1:-} in
+  install) [ $# = 3 ] || usage; install "$2" "$3" ;;
+  try) [ $# = 2 ] || usage; target=$2
+    board "test -e $BOOT/tryboot.txt && systemctl reboot --reboot-argument='0 tryboot'" ;;
+  status) [ $# = 2 ] || usage; target=$2
+    board "tr ' ' '\n' </proc/cmdline | grep ^root=; uname -r; grep PRETTY /etc/os-release; test -d $BOOT/ivx && echo 'a trial system is installed' || echo 'no trial system'" ;;
+  back) [ $# = 2 ] || usage; target=$2; board "systemctl reboot" ;;
+  remove) [ $# = 2 ] || usage; target=$2
+    board "set -e; if grep -q 'root=${DISK}p3' /proc/cmdline; then echo 'the trial system is running: back first' >&2; exit 1; fi
+           rm -rf $BOOT/ivx $BOOT/tryboot.txt
+           if test -e ${DISK}p3; then
+             test \"\$(e2label ${DISK}p3)\" = ivx-trial || { echo 'partition 3 is not a trial system: left alone' >&2; exit 1; }
+             printf 'd\n3\nw\n' | fdisk $DISK >/dev/null 2>&1 || true; partprobe $DISK 2>/dev/null || true
+           fi; sync" ;;
+  *) usage ;;
+esac

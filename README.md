@@ -23,4 +23,13 @@ build record and a separate cold-boot report for each board.
 
 `dynamic-layers/raspberrypi` turns on TIPC (IVX-PLT-002) in the Raspberry Pi
 kernel and gives libpisp a target Boost, without which its build picks up the
-build host's. Neither has been through a completed Pi 4 build yet.
+build host's.
+
+## Pi 4: display and trial installation
+
+`conf/layer.conf` sets the bench board's display (the setting is meta-ivx's).
+
+`scripts/pi4-trial` puts an image beside the system on a board's card, in free
+space behind partition 2, and starts it once with the boot loader's `tryboot`.
+Any other restart gives the old system again. Rehearsed on a copy of a card in
+an emulator guest; the one-shot start itself can only be tried on a board.
