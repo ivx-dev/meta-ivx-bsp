@@ -1,0 +1,4 @@
+# The bench board is worked with a mouse: its arrow stays (ivx-hmi, system-ui/README.md). A car has none and shows none.
+do_install:append:raspberrypi4-64() {
+    printf '%s\n' "# The bench has a mouse." "IVX_POINTER=1" >> ${D}${sysconfdir}/ivx/system-ui.env
+}

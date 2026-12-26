@@ -28,6 +28,7 @@ build host's.
 ## Pi 4: display and trial installation
 
 `conf/layer.conf` sets the bench board's display (the setting is meta-ivx's).
+`dynamic-layers/ivx` leaves the mouse's arrow on the screen.
 
 `scripts/pi4-trial` puts an image beside the system on a board's card, in free
 space behind partition 2, and starts it once with the boot loader's `tryboot`.
