@@ -34,6 +34,8 @@ build host's.
 for them. The file is a squashfs of what ivx-nav-plugin's `maps/disk.sh` lays out, and goes to the board once, with
 Mender's module `single-file`; no update of the application carries it.
 
+`ivx-bench-zone` sets the clock to the building machine's zone (`IVX_BENCH_ZONE` names another).
+
 `scripts/pi4-trial` puts an image beside the system on a board's card, in free
 space behind partition 2, and starts it once with the boot loader's `tryboot`.
 Any other restart gives the old system again. Rehearsed on a copy of a card in
