@@ -30,6 +30,10 @@ build host's.
 `conf/layer.conf` sets the bench board's display (the setting is meta-ivx's).
 `dynamic-layers/ivx` leaves the mouse's arrow on the screen.
 
+`dynamic-layers/navigation` reads the maps from a file, `/var/lib/ivx/maps/ivx-maps.img`, for the board has no disk
+for them. The file is a squashfs of what ivx-nav-plugin's `maps/disk.sh` lays out, and goes to the board once, with
+Mender's module `single-file`; no update of the application carries it.
+
 `scripts/pi4-trial` puts an image beside the system on a board's card, in free
 space behind partition 2, and starts it once with the boot loader's `tryboot`.
 Any other restart gives the old system again. Rehearsed on a copy of a card in

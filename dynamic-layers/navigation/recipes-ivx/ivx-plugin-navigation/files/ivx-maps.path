@@ -1,0 +1,7 @@
+[Unit]
+Description=The navigation's maps, once they have come over the air
+[Path]
+PathExists=/var/lib/ivx/maps/ivx-maps.img
+Unit=data-maps.mount
+[Install]
+WantedBy=multi-user.target
