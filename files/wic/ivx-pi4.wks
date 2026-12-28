@@ -1,0 +1,8 @@
+# short-description: The IVX card for a Raspberry Pi 4: boot, system, data
+# long-description: Three partitions. The system's is larger than the image needs, so that a car has room for years of packages. The data
+# partition is the last one and small here: the tool that writes the card widens it to the card's end, and systemd grows its file system
+# at the first start (x-systemd.growfs). With nofail a car whose data partition is broken still starts and can be reached.
+
+part /boot --source bootimg-partition --ondisk mmcblk0 --fstype=vfat --label boot --active --align 4096 --fixed-size 130
+part / --source rootfs --ondisk mmcblk0 --fstype=ext4 --label root --align 4096 --fixed-size 6144 --exclude-path data/
+part /data --source rootfs --change-directory data --ondisk mmcblk0 --fstype=ext4 --label data --use-label --align 4096 --fixed-size 1024 --fsoptions "noatime,nosuid,nodev,nofail,x-systemd.growfs,x-systemd.device-timeout=30s"
